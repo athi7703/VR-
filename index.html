@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VR Fire Extinguisher Training — 3D & WebXR Game Model</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <style>
+    .a-enter-vr { z-index: 100 !important; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #070b14;
+      color: #f8fafc;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Aiming Reticle */
+    #reticle {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 20px;
+      height: 20px;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 15;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.75);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    #reticle::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      background: #fb923c;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    #reticle.aiming {
+      border-color: #4ade80;
+      transform: translate(-50%, -50%) scale(1.3);
+    }
+
+    /* HUD Overlay */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel {
+      background: rgba(9, 14, 24, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(249, 115, 22, 0.38);
+      border-radius: 12px;
+      padding: 12px 15px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      pointer-events: auto;
+    }
+
+    .mission-panel {
+      min-width: 280px;
+      max-width: 370px;
+    }
+
+    .top-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.24);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
+    .score-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fde047;
+      background: rgba(234, 179, 8, 0.14);
+      border: 1px solid rgba(234, 179, 8, 0.35);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .mission-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      margin-bottom: 3px;
+      color: #ffffff;
+    }
+
+    .mission-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    .meter-row {
+      margin-bottom: 7px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 3px;
+      color: #fb923c;
+    }
+
+    .bar-label.health {
+      color: #4ade80;
+    }
+
+    .bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .fire-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #ef4444, #f97316, #facc15);
+      transition: width 0.12s ease;
+    }
+
+    .health-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.15s ease;
+    }
+
+    .scenario-btns {
+      display: flex;
+      gap: 6px;
+      margin-top: 9px;
+      flex-wrap: wrap;
+    }
+
+    .btn-mini {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-mini:hover,
+    .btn-mini.active {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* P.A.S.S. Checklist */
+    .pass-panel {
+      min-width: 235px;
+    }
+
+    .pass-panel h3 {
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #fb923c;
+      margin-bottom: 8px;
+    }
+
+    .pass-list {
+      list-style: none;
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .pass-step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #94a3b8;
+    }
+
+    .pass-step.done {
+      color: #4ade80;
+      font-weight: 600;
+    }
+
+    .pass-step.active {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .step-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Bottom Action & Advisor Bar */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .advisor-box {
+      max-width: 720px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 500;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .advisor-box.warning {
+      border-color: #ef4444;
+      background: rgba(127, 29, 29, 0.9);
+      color: #fecaca;
+    }
+
+    .advisor-box.success {
+      border-color: #22c55e;
+      background: rgba(20, 83, 45, 0.9);
+      color: #bbf7d0;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .action-btn {
+      background: #161f33;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .action-btn:hover {
+      background: #23314f;
+      border-color: #fb923c;
+    }
+
+    .action-btn.selected {
+      background: rgba(249, 115, 22, 0.24);
+      border-color: #f97316;
+      color: #fed7aa;
+    }
+
+    .action-btn.spray-btn {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      border: none;
+      color: #fff;
+      padding: 8px 18px;
+    }
+
+    .action-btn.spray-btn.spraying {
+      transform: scale(0.96);
+      box-shadow: 0 0 20px rgba(249, 115, 22, 0.75);
+    }
+
+    .key-hint {
+      font-size: 11px;
+      color: #cbd5e1;
+      background: rgba(9, 14, 24, 0.78);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    /* Intro / Win / Game Over Modal */
+    #modalOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.88);
+      backdrop-filter: blur(8px);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #modalOverlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      max-width: 620px;
+      width: 100%;
+      background: #111827;
+      border: 1px solid rgba(249, 115, 22, 0.45);
+      border-radius: 18px;
+      padding: 26px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-card h1 {
+      font-size: 25px;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    .modal-card h1 span {
+      color: #fb923c;
+    }
+
+    .modal-card p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    .modal-tip {
+      background: #1a2438;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .modal-tip strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #fb923c;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    @media (max-width: 720px) {
+      .modal-grid {
+        grid-template-columns: 1fr;
+      }
+      .pass-panel {
+        display: none;
+      }
+      .mission-panel {
+        min-width: 220px;
+      }
+    }
+  </style>
+
+  <script>
+    window.VRFireGame = {
+      scenarioKey: "classA",
+      selectedExtinguisher: null,
+      pinPulled: false,
+      isSpraying: false,
+      fireHealth: 100,
+      tank: 100,
+      playerHealth: 100,
+      score: 0,
+      extinguished: false,
+      gameOver: false,
+      started: false,
+      startTime: Date.now(),
+      soundMuted: false,
+      audioCtx: null,
+      sprayNoise: null,
+      sprayGain: null,
+      scenarios: {
+        classA: {
+          key: "classA",
+          power: 26, regrow: 0.8, size: 0.85, tank: 15,
+          badge: "Level 1 • Class A (Paper/Wood)",
+          title: "Office Workstation Paper Fire",
+          desc: "Waste paper ignited beside a wooden desk. Let Alex evacuate, pick the right extinguisher, pull the pin, and aim at the base.",
+          correct: ["water", "foam", "abc"],
+          wrongMessage: "CO₂ lacks cooling power for deep Class A paper/wood embers—choose Water or Foam!",
+          pos: { x: -4.2, y: 0.45, z: -2.4 },
+          awarenessTip: "Class A fires involve paper, wood, or cloth. Water or Foam cools burning embers effectively."
+        },
+        classB: {
+          key: "classB",
+          power: 21, regrow: 1.4, size: 1.0, tank: 15,
+          badge: "Level 2 • Class B (Flammable Liquid)",
+          title: "Laboratory Solvent Spill Fire",
+          desc: "Flammable solvent spilled from a chemical drum. Never spray water onto burning liquids!",
+          correct: ["foam", "co2", "abc"],
+          wrongMessage: "DANGER! Water spreads burning liquid fuel and worsens the fire! Use Foam or CO₂.",
+          pos: { x: 0.4, y: 0.15, z: -4.15 },
+          awarenessTip: "Class B fires involve flammable liquids. Foam forms a blanket over fuel vapors; water spreads them!"
+        },
+        classC: {
+          key: "classC",
+          power: 19, regrow: 1.8, size: 0.9, tank: 14,
+          badge: "Level 3 • Class C (Live Electrical)",
+          title: "High-Voltage Breaker Panel Fire",
+          desc: "Overloaded circuits ignited inside the electrical panel. Use a non-conductive agent!",
+          correct: ["co2", "abc"],
+          wrongMessage: "ELECTROCUTION RISK! Never use Water or Foam on live electrical equipment—use CO₂!",
+          pos: { x: 4.3, y: 1.05, z: -3.2 },
+          awarenessTip: "Class C electrical fires require non-conductive CO₂ to displace oxygen safely without shock hazard."
+        },
+        classK: {
+          key: "classK",
+          power: 15, regrow: 2.4, size: 0.8, tank: 13,
+          badge: "Level 4 • Class K/F (Cooking Oil)",
+          title: "Kitchen Frying Pan Fire",
+          desc: "Cooking oil has caught fire on the stove.",
+          correct: ["wet"],
+          wrongMessage: "DANGER! Only Wet Chemical is right for a cooking oil fire here.",
+          pos: { x: 1.3, y: 1.0, z: -1.2 },
+          awarenessTip: "Wet chemical cools hot oil and seals it. Never use water."
+        },
+        cartons: {
+          key: "cartons",
+          power: 12, regrow: 3.0, size: 1.35, tank: 13,
+          badge: "Level 5 • Class A (Cardboard Stock)",
+          title: "Warehouse Carton Fire",
+          desc: "A large stack of cartons is burning. Sweep well and watch your tank.",
+          correct: ["water", "foam", "abc"],
+          wrongMessage: "CO₂ does not cool cardboard. Use Water, Foam or ABC Powder.",
+          pos: { x: 1.3, y: 0.75, z: -1.2 },
+          awarenessTip: "Stacked cartons burn fast. Attack early or leave."
+        },
+        sofa: {
+          key: "sofa",
+          power: 10, regrow: 4.0, size: 1.5, tank: 14,
+          badge: "Level 6 • Class A (Furniture)",
+          title: "Living Room Sofa Fire",
+          desc: "The hardest level: a fast, large sofa fire. Do not stop sweeping.",
+          correct: ["water", "foam", "abc"],
+          wrongMessage: "CO₂ does not cool furniture foam. Use Water, Foam or ABC Powder.",
+          pos: { x: 1.3, y: 0.55, z: -1.2 },
+          awarenessTip: "Sofa smoke is toxic. If the fire grows, get out and call 101."
+        }
+      }
+    };
+
+    function createTileTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#172030";
+      ctx.fillRect(0, 0, 512, 512);
+      const step = 64;
+      for (let y = 0; y < 512; y += step) {
+        for (let x = 0; x < 512; x += step) {
+          const even = ((x + y) / step) % 2 === 0;
+          ctx.fillStyle = even ? "#243044" : "#1d283a";
+          ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+          ctx.fillStyle = "rgba(255,255,255,0.025)";
+          ctx.fillRect(x + 4, y + 4, step - 8, 4);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(7, 7);
+      return tex;
+    }
+
+    function createWoodTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#6d3b1a";
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 45; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(45, 20, 5, 0.22)" : "rgba(155, 92, 46, 0.18)";
+        ctx.fillRect(0, i * 6, 256, 3);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createHazardStripeTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 64;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#eab308";
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.fillStyle = "#0f172a";
+      for (let x = -64; x < 320; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 16, 0);
+        ctx.lineTo(x + 48, 64);
+        ctx.lineTo(x + 32, 64);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 1);
+      return tex;
+    }
+
+    function createPosterTexture(title, lines, accent) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 340;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, 512, 340);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, 492, 320);
+      ctx.fillStyle = accent;
+      ctx.fillRect(10, 10, 492, 66);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 28px Segoe UI, sans-serif";
+      ctx.fillText(title, 28, 53);
+      ctx.font = "22px Segoe UI, sans-serif";
+      ctx.fillStyle = "#e2e8f0";
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 28, 120 + idx * 46);
+      });
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createGaugeTexture() {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(64, 64, 60, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(64, 64, 42, Math.PI * 0.8, Math.PI * 1.25);
+      ctx.stroke();
+      ctx.strokeStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.arc(64, 64, 42, Math.PI * 1.25, Math.PI * 1.75);
+      ctx.stroke();
+      ctx.strokeStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(64, 64, 42, Math.PI * 1.75, Math.PI * 2.2);
+      ctx.stroke();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(64, 64);
+      ctx.lineTo(64, 24);
+      ctx.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function ensureAudio() {
+      const g = window.VRFireGame;
+      if (g.soundMuted) return null;
+      if (!g.audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        g.audioCtx = new AudioCtx();
+      }
+      if (g.audioCtx.state === "suspended") g.audioCtx.resume();
+      return g.audioCtx;
+    }
+
+    function playTone(freq, duration, type, volume) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(volume || 0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    function startSprayAudio() {
+      const g = window.VRFireGame;
+      const ctx = ensureAudio();
+      if (!ctx || g.sprayGain) return;
+      const bufferSize = ctx.sampleRate * 1.5;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = g.selectedExtinguisher === "co2" ? 2300 : 1200;
+      filter.Q.value = 0.8;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 0.13;
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start();
+      g.sprayNoise = noise;
+      g.sprayGain = gain;
+    }
+
+    function stopSprayAudio() {
+      const g = window.VRFireGame;
+      if (g.sprayNoise) {
+        try { g.sprayNoise.stop(); } catch (e) {}
+        g.sprayNoise = null;
+      }
+      g.sprayGain = null;
+    }
+
+    // Apply a texture once the mesh is ready
+    function applyMap(el, makeTexture) {
+      const run = () => {
+        const mesh = el.getObject3D("mesh");
+        if (!mesh) return;
+        const tex = makeTexture();
+        tex.colorSpace = THREE.SRGBColorSpace;
+        mesh.material.map = tex;
+        mesh.material.needsUpdate = true;
+      };
+      if (el.getObject3D("mesh")) run();
+      else el.addEventListener("loaded", run, { once: true });
+    }
+
+    function createPlasterTexture() {
+      const c = document.createElement("canvas");
+      c.width = c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#cfc9bb";
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 14000; i++) {
+        const v = Math.random() < 0.5 ? "255,255,255" : "60,50,40";
+        ctx.fillStyle = "rgba(" + v + "," + Math.random() * 0.09 + ")";
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 2);
+      return tex;
+    }
+
+    // Soft, ragged blob used for flames, smoke and sparks
+    function createSoftTexture(rgb, ragged) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const ctx = c.getContext("2d");
+      for (let i = 0; i < ragged; i++) {
+        const x = 64 + (Math.random() - 0.5) * (ragged > 1 ? 48 : 0);
+        const y = 64 + (Math.random() - 0.5) * (ragged > 1 ? 48 : 0);
+        const r = ragged > 1 ? 18 + Math.random() * 22 : 62;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, "rgba(" + rgb + "," + (ragged > 1 ? 0.45 : 1) + ")");
+        g.addColorStop(1, "rgba(" + rgb + ",0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Fire crackle and building alarm, generated by the browser
+    let lastCrackle = 0, lastAlarm = 0;
+    function fireSounds(time, intensity) {
+      const g = window.VRFireGame;
+      if (!g.started || g.extinguished || g.gameOver || g.soundMuted || !g.audioCtx) return;
+      if (time - lastAlarm > 900) {
+        lastAlarm = time;
+        playTone(880, 0.3, "square", 0.025);
+        setTimeout(() => playTone(660, 0.3, "square", 0.025), 320);
+      }
+      if (time - lastCrackle > 50 + Math.random() * 130) {
+        lastCrackle = time;
+        playTone(60 + Math.random() * 900, 0.03, "sawtooth", 0.02 + 0.05 * intensity * Math.random());
+      }
+    }
+
+    AFRAME.registerComponent("procedural-plaster", {
+      init: function () { applyMap(this.el, createPlasterTexture); }
+    });
+
+    AFRAME.registerComponent("procedural-floor", {
+      init: function () { applyMap(this.el, createTileTexture); }
+    });
+
+    AFRAME.registerComponent("procedural-wood", {
+      init: function () { applyMap(this.el, createWoodTexture); }
+    });
+
+    AFRAME.registerComponent("hazard-stripe", {
+      init: function () { applyMap(this.el, createHazardStripeTexture); }
+    });
+
+    AFRAME.registerComponent("safety-poster", {
+      schema: {
+        kind: { type: "string", default: "pass" }
+      },
+      init: function () {
+        applyMap(this.el, () => {
+        if (this.data.kind === "pass") {
+          return createPosterTexture(
+            "P.A.S.S. FIRE METHOD",
+            [
+              "P - PULL the safety pin",
+              "A - AIM nozzle at base of fire",
+              "S - SQUEEZE the lever",
+              "S - SWEEP side to side"
+            ],
+            "#ef4444"
+          );
+        } else {
+          return createPosterTexture(
+            "FIRE EXTINGUISHER GUIDE",
+            [
+              "Class A (Paper/Wood): WATER",
+              "Class B (Liquid/Oil): FOAM / CO2",
+              "Class C (Electrical): CO2 ONLY",
+              "Evacuate bystanders first!"
+            ],
+            "#f97316"
+          );
+        }
+        });
+      }
+    });
+
+    AFRAME.registerComponent("detailed-extinguisher", {
+      schema: {
+        kind: { type: "string", default: "water" },
+        scaleModel: { type: "number", default: 1.0 }
+      },
+      update: function () {
+        const group = new THREE.Group();
+        const s = this.data.scaleModel;
+        group.scale.set(s, s, s);
+
+        const bandColors = { water: 0x3b82f6, foam: 0xfef3c7, co2: 0x111827, abc: 0x1d4ed8, wet: 0xfacc15 };
+        const bandColor = bandColors[this.data.kind] || 0x3b82f6;
+
+        const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.35 });
+        const bandMat = new THREE.MeshStandardMaterial({ color: bandColor, roughness: 0.45 });
+        const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.8 });
+        const rubberMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.75 });
+        const pinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.6 });
+
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.58, 24), redMat);
+        tank.position.y = 0.29;
+        tank.castShadow = true;
+        group.add(tank);
+
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.125, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), redMat);
+        dome.position.y = 0.58;
+        group.add(dome);
+
+        const baseRim = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 24), rubberMat);
+        baseRim.position.y = 0.02;
+        group.add(baseRim);
+
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.128, 0.18, 24), bandMat);
+        band.position.y = 0.34;
+        group.add(band);
+
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.07, 16), brassMat);
+        neck.position.y = 0.72;
+        group.add(neck);
+
+        const valveBody = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.05), brassMat);
+        valveBody.position.y = 0.77;
+        group.add(valveBody);
+
+        const lowerHandle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.026), steelMat);
+        lowerHandle.position.set(0.06, 0.77, 0);
+        group.add(lowerHandle);
+
+        this.lever = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.026), steelMat);
+        this.lever.position.set(0.06, 0.81, 0);
+        this.lever.rotation.z = 0.18;
+        group.add(this.lever);
+
+        const gaugeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.018, 16), steelMat);
+        gaugeRim.rotation.x = Math.PI / 2;
+        gaugeRim.position.set(0, 0.77, 0.032);
+        group.add(gaugeRim);
+
+        const gaugeFace = new THREE.Mesh(
+          new THREE.CircleGeometry(0.023, 16),
+          new THREE.MeshBasicMaterial({ map: createGaugeTexture() })
+        );
+        gaugeFace.position.set(0, 0.77, 0.042);
+        group.add(gaugeFace);
+
+        this.pinGroup = new THREE.Group();
+        const pinRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 8, 18), pinMat);
+        const pinStem = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.05, 8), pinMat);
+        pinStem.rotation.z = Math.PI / 2;
+        pinStem.position.x = 0.025;
+        this.pinGroup.add(pinRing, pinStem);
+        this.pinGroup.position.set(-0.045, 0.78, 0.02);
+        group.add(this.pinGroup);
+
+        const hoseCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.035, 0.77, 0),
+          new THREE.Vector3(-0.13, 0.72, 0.04),
+          new THREE.Vector3(-0.16, 0.48, 0.09),
+          new THREE.Vector3(-0.14, 0.25, 0.12),
+          new THREE.Vector3(-0.12, 0.36, 0.22)
+        ]);
+        const hose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 18, 0.015, 8, false), rubberMat);
+        group.add(hose);
+
+        if (this.data.kind === "co2") {
+          const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.018, 0.18, 16), rubberMat);
+          horn.rotation.x = Math.PI * 0.42;
+          horn.position.set(-0.12, 0.38, 0.29);
+          group.add(horn);
+        } else {
+          const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.1, 12), rubberMat);
+          nozzle.rotation.x = Math.PI * 0.45;
+          nozzle.position.set(-0.12, 0.37, 0.26);
+          group.add(nozzle);
+        }
+
+        this.el.setObject3D("mesh", group);
+      }
+    });
+
+    AFRAME.registerComponent("human-character", {
+      schema: {
+        role: { type: "string", default: "instructor" },
+        shirtColor: { type: "color", default: "#f97316" },
+        pantsColor: { type: "color", default: "#1e293b" },
+        skinColor: { type: "color", default: "#e0ac69" },
+        helmet: { type: "boolean", default: false },
+        from: { type: "vec3", default: { x: -2.4, y: 0, z: -1.6 } },
+        to: { type: "vec3", default: { x: -0.2, y: 0, z: 5.2 } }
+      },
+      init: function () {
+        const root = new THREE.Group();
+        const std = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness });
+        const skin = std(this.data.skinColor, 0.6);
+        const shirt = std(this.data.shirtColor, 0.8);
+        const pants = std(this.data.pantsColor, 0.85);
+        const shoe = std("#111111", 0.5);
+        const hairMat = std("#17110d", 0.9);
+        const white = std("#ffffff", 0.4);
+        const lip = std("#8d4a45", 0.6);
+
+        const add = (parent, geo, mat, x, y, z, sx, sy, sz) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          if (sx) m.scale.set(sx, sy, sz);
+          m.castShadow = true;
+          parent.add(m);
+          return m;
+        };
+        const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 8, 16);
+        const ball = (r) => new THREE.SphereGeometry(r, 24, 18);
+
+        // Legs with thigh, shin and shoe
+        const makeLeg = (x) => {
+          const hip = new THREE.Group();
+          hip.position.set(x, 0.86, 0);
+          add(hip, capsule(0.08, 0.28), pants, 0, -0.2, 0);
+          add(hip, capsule(0.063, 0.3), pants, 0, -0.58, 0);
+          add(hip, ball(0.075), shoe, 0, -0.81, 0.045, 0.95, 0.65, 1.7);
+          return hip;
+        };
+        this.leftLeg = makeLeg(-0.1);
+        this.rightLeg = makeLeg(0.1);
+        root.add(this.leftLeg, this.rightLeg);
+
+        // Hips, chest and shoulders
+        add(root, capsule(0.13, 0.06), pants, 0, 0.9, 0, 1.15, 1, 0.8);
+        add(root, capsule(0.17, 0.26), shirt, 0, 1.16, 0, 1.1, 1, 0.72);
+        add(root, capsule(0.085, 0.3), shirt, 0, 1.34, 0).rotation.z = Math.PI / 2;
+
+        if (this.data.role === "instructor") {
+          const stripe = new THREE.MeshStandardMaterial({ color: "#e8ff3a", emissive: "#778800" });
+          [1.05, 1.19].forEach((y) =>
+            add(root, new THREE.CylinderGeometry(0.19, 0.19, 0.04, 32, 1, true), stripe, 0, y, 0, 1.02, 1, 0.74));
+        }
+
+        // Arms with elbow, forearm and hand
+        const makeArm = (x) => {
+          const shoulder = new THREE.Group();
+          shoulder.position.set(x, 1.34, 0);
+          add(shoulder, capsule(0.058, 0.18), shirt, 0, -0.13, 0);
+          add(shoulder, capsule(0.043, 0.2), skin, 0, -0.38, 0.01);
+          add(shoulder, ball(0.048), skin, 0, -0.55, 0.015, 0.85, 1.25, 0.6);
+          return shoulder;
+        };
+        this.leftArm = makeArm(-0.27);
+        this.rightArm = makeArm(0.27);
+        root.add(this.leftArm, this.rightArm);
+
+        add(root, new THREE.CylinderGeometry(0.052, 0.062, 0.12, 20), skin, 0, 1.46, 0);
+
+        // Head and face
+        this.headGroup = new THREE.Group();
+        this.headGroup.position.y = 1.62;
+        const h = this.headGroup;
+        add(h, ball(0.13), skin, 0, 0, 0, 0.92, 1.12, 0.95);
+        [-0.045, 0.045].forEach((x) => {
+          add(h, ball(0.019), white, x, 0.015, 0.112, 1.2, 0.75, 0.5);
+          add(h, ball(0.008), shoe, x, 0.015, 0.123);
+          add(h, capsule(0.006, 0.035), hairMat, x, 0.048, 0.12).rotation.z = Math.PI / 2;
+          add(h, ball(0.026), skin, x * 2.7, 0, 0, 0.5, 1, 0.7);
+        });
+        add(h, ball(0.022), skin, 0, -0.022, 0.122, 0.8, 1.2, 1);
+        add(h, capsule(0.008, 0.038), lip, 0, -0.068, 0.11).rotation.z = Math.PI / 2;
+
+        const cap = (r, mat) =>
+          add(h, new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), mat, 0, 0.045, -0.012, 0.98, 1.08, 1.02);
+        if (this.data.helmet) {
+          const helmet = std("#d71920", 0.25);
+          cap(0.15, helmet);
+          add(h, new THREE.TorusGeometry(0.148, 0.012, 8, 40), helmet, 0, 0.048, -0.012).rotation.x = Math.PI / 2;
+        } else {
+          cap(0.135, hairMat);
+          add(h, ball(0.11), hairMat, 0, 0.005, -0.045);
+        }
+        root.add(h);
+        this.el.setObject3D("mesh", root);
+
+        this.progress = 0;
+        this.evacuated = false;
+      },
+
+      tick: function (time, delta) {
+        const dt = Math.min(delta / 1000, 0.05);
+        const g = window.VRFireGame;
+
+        if (this.data.role === "instructor") {
+          this.headGroup.rotation.y = Math.sin(time * 0.0012) * 0.25;
+          this.rightArm.rotation.x = -0.5 + Math.sin(time * 0.003) * 0.15;
+          this.rightArm.rotation.z = -0.25;
+        } else if (this.data.role === "evacuee") {
+          if (!g.extinguished && !this.evacuated) {
+            this.progress = Math.min(1, this.progress + dt * 0.09);
+            const a = this.data.from, b = this.data.to;
+            this.el.object3D.position.set(a.x + (b.x - a.x) * this.progress, 0, a.z + (b.z - a.z) * this.progress);
+            this.el.object3D.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+
+            const swing = Math.sin(time * 0.01) * 0.55;
+            this.leftLeg.rotation.x = swing;
+            this.rightLeg.rotation.x = -swing;
+            this.leftArm.rotation.x = -swing - 0.5;
+            this.rightArm.rotation.x = swing - 0.5;
+
+            if (this.progress >= 1) {
+              this.evacuated = true;
+              this.leftLeg.rotation.x = 0;
+              this.rightLeg.rotation.x = 0;
+              this.el.object3D.rotation.y = Math.PI;
+            }
+          } else {
+            this.leftArm.rotation.x = 0;
+            this.rightArm.rotation.x = 0;
+            this.leftLeg.rotation.x = 0;
+            this.rightLeg.rotation.x = 0;
+          }
+        } else if (this.data.role === "observer") {
+          this.headGroup.rotation.y = Math.sin(time * 0.001) * 0.2;
+          if (g.extinguished) {
+            this.leftArm.rotation.x = -2.4 + Math.sin(time * 0.008) * 0.2;
+            this.rightArm.rotation.x = -2.4 - Math.sin(time * 0.008) * 0.2;
+          } else {
+            this.leftArm.rotation.x = 0;
+            this.rightArm.rotation.x = 0;
+          }
+        }
+      },
+
+      resetEvacuee: function () {
+        this.progress = 0;
+        this.evacuated = false;
+        this.el.object3D.position.copy(this.data.from);
+      }
+    });
+
+    AFRAME.registerComponent("vr-hud-board", {
+      init: function () {
+        this.canvas = document.createElement("canvas");
+        this.canvas.width = 640;
+        this.canvas.height = 360;
+        this.ctx = this.canvas.getContext("2d");
+        this.tex = new THREE.CanvasTexture(this.canvas);
+        const mesh = this.el.getObject3D("mesh");
+        if (mesh) {
+          mesh.material.map = this.tex;
+          mesh.material.needsUpdate = true;
+        }
+        this.lastDraw = 0;
+      },
+      tick: function (time) {
+        if (time - this.lastDraw < 150) return;
+        this.lastDraw = time;
+        const g = window.VRFireGame;
+        const sc = g.scenarios[g.scenarioKey];
+        const ctx = this.ctx;
+
+        ctx.fillStyle = "#0b1120";
+        ctx.fillRect(0, 0, 640, 360);
+        ctx.strokeStyle = "#f97316";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(6, 6, 628, 348);
+
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(24, 24, 592, 52);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 24px Segoe UI, sans-serif";
+        ctx.fillText(sc.badge.toUpperCase(), 40, 58);
+
+        ctx.fillStyle = "#fb923c";
+        ctx.font = "bold 22px Segoe UI, sans-serif";
+        ctx.fillText("FIRE: " + Math.round(g.fireHealth) + "%   |   SCORE: " + g.score, 26, 120);
+
+        ctx.fillStyle = "#4ade80";
+        ctx.fillText("SAFETY HEALTH: " + Math.round(g.playerHealth) + "%", 26, 160);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "20px Segoe UI, sans-serif";
+        const unit = g.selectedExtinguisher ? g.selectedExtinguisher.toUpperCase() : "NONE";
+        const pinState = g.pinPulled ? "PULLED" : "LOCKED";
+        ctx.fillText("EXTINGUISHER: " + unit + "   |   PIN: " + pinState, 26, 210);
+
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 20px Segoe UI, sans-serif";
+        ctx.fillText("P.A.S.S.: Pull Pin -> Aim Base -> Squeeze -> Sweep", 26, 270);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "17px Segoe UI, sans-serif";
+        ctx.fillText("VR Controls: Click Unit | Grip = Pull Pin | Trigger = Spray", 26, 318);
+
+        this.tex.needsUpdate = true;
+      }
+    });
+
+    AFRAME.registerComponent("fire-game-manager", {
+      init: function () {
+        this.flameGroup = new THREE.Group();
+        this.smokeParticles = [];
+        this.sprayParticles = [];
+        this.flames = [];
+
+        const flameTex = createSoftTexture("255,255,255", 1);
+        const smokeTex = createSoftTexture("255,255,255", 14);
+        const sprite = (map, color, blending) => {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial(
+            { map, color, blending, transparent: true, depthWrite: false }));
+          this.flameGroup.add(sp);
+          return sp;
+        };
+        for (let i = 0; i < 170; i++) {
+          const f = sprite(flameTex, 0xff7a00, THREE.AdditiveBlending);
+          f.userData = { life: Math.random(), x: Math.random() - 0.5, z: Math.random() - 0.5,
+                         speed: 1 + Math.random(), phase: Math.random() * 6.28 };
+          this.flames.push(f);
+        }
+        this.embers = [];
+        for (let i = 0; i < 40; i++) {
+          const e = sprite(flameTex, 0xffc04d, THREE.AdditiveBlending);
+          e.userData = { life: Math.random(), x: Math.random() - 0.5, z: Math.random() - 0.5,
+                         phase: Math.random() * 6.28 };
+          this.embers.push(e);
+        }
+        this.hotColor = new THREE.Color(0xffe08a);
+        this.midColor = new THREE.Color(0xff6a00);
+        this.endColor = new THREE.Color(0x8a1200);
+
+        this.fireLight = new THREE.PointLight(0xff6b2b, 2.8, 10);
+        this.fireLight.position.set(0, 0.95, 0);
+        this.flameGroup.add(this.fireLight);
+
+        for (let i = 0; i < 40; i++) {
+          const puff = sprite(smokeTex, 0x3a3a3c, THREE.NormalBlending);
+          puff.userData = { life: i / 40, driftX: Math.random() - 0.5, driftZ: Math.random() - 0.5,
+                            spin: (Math.random() - 0.5) * 2 };
+          this.smokeParticles.push(puff);
+        }
+
+        this.el.object3D.add(this.flameGroup);
+
+        this.sprayGroup = new THREE.Group();
+        const sprayGeo = new THREE.SphereGeometry(0.055, 6, 6);
+        for (let i = 0; i < 55; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.85 });
+          const p = new THREE.Mesh(sprayGeo, mat);
+          p.visible = false;
+          p.userData = { active: false, life: 0, vel: new THREE.Vector3() };
+          this.sprayGroup.add(p);
+          this.sprayParticles.push(p);
+        }
+        this.el.sceneEl.object3D.add(this.sprayGroup);
+
+        this.sprayIndex = 0;
+        this.lastSweepX = null;
+        this.sweepBonus = 1.0;
+        this.warnCooldown = 0;
+        this.syncScenarioPosition();
+      },
+
+      syncScenarioPosition: function () {
+        const sc = window.VRFireGame.scenarios[window.VRFireGame.scenarioKey];
+        this.flameGroup.position.set(sc.pos.x, sc.pos.y, sc.pos.z);
+      },
+
+      tick: function (time, delta) {
+        const dt = Math.min(delta / 1000, 0.05);
+        const g = window.VRFireGame;
+        const sc = g.scenarios[g.scenarioKey];
+        const intensity = Math.max(0, g.fireHealth / 100);
+
+        this.syncScenarioPosition();
+        if (this.warnCooldown > 0) this.warnCooldown -= dt;
+
+        const beacon = document.getElementById("alarmLight");
+        if (beacon) {
+          if (!g.extinguished && !g.gameOver) {
+            const pulse = 0.5 + Math.sin(time * 0.009) * 0.5;
+            beacon.setAttribute("intensity", (0.4 + pulse * 2.4).toFixed(2));
+          } else {
+            beacon.setAttribute("intensity", "0.1");
+          }
+        }
+
+        if (g.started && !g.extinguished && !g.gameOver && !g.isSpraying) {
+          g.fireHealth = Math.min(100, g.fireHealth + dt * sc.regrow);
+        }
+
+        this.flameGroup.visible = g.fireHealth > 0.5;
+        const size = (0.3 + intensity * 0.85) * sc.size;
+        this.flames.forEach((f) => {
+          const d = f.userData;
+          d.life += dt * d.speed;
+          if (d.life > 1) {
+            d.life = 0;
+            d.x = Math.random() - 0.5;
+            d.z = Math.random() - 0.5;
+          }
+          const pinch = 1 - d.life * 0.75;
+          const sway = Math.sin(time * 0.006 + d.phase) * 0.09 * d.life;
+          f.position.set((d.x * 0.8 * pinch + sway) * size, d.life * 1.25 * size, d.z * 0.55 * pinch * size);
+          const w = (0.36 - d.life * 0.22) * size;
+          f.scale.set(w, w * 1.8, 1);
+          if (d.life < 0.35) f.material.color.copy(this.hotColor).lerp(this.midColor, d.life / 0.35);
+          else f.material.color.copy(this.midColor).lerp(this.endColor, (d.life - 0.35) / 0.65);
+          f.material.opacity = Math.sin(Math.PI * Math.min(1, d.life * 0.9 + 0.1)) * 0.55;
+        });
+
+        this.embers.forEach((e) => {
+          const d = e.userData;
+          d.life = (d.life + dt * 0.6) % 1;
+          e.position.set((d.x * 0.7 + Math.sin(time * 0.004 + d.phase) * 0.2 * d.life) * size,
+            0.3 + d.life * 2.2 * size, d.z * 0.6 * size);
+          e.scale.set(0.035, 0.035, 1);
+          e.material.opacity = 1 - d.life;
+        });
+
+        this.fireLight.intensity = intensity * (7 + Math.sin(time * 0.015) * 1.5 + Math.random() * 2);
+
+        this.smokeParticles.forEach((puff) => {
+          const d = puff.userData;
+          d.life = (d.life + dt * 0.22) % 1;
+          puff.position.set(d.driftX * d.life * 1.4, 0.8 * size + d.life * 2.4, d.driftZ * d.life);
+          const w = (0.45 + d.life * 1.5) * (0.4 + intensity * 0.6);
+          puff.scale.set(w, w, 1);
+          puff.material.rotation += dt * d.spin * 0.4;
+          puff.material.opacity = Math.sin(Math.PI * d.life) * 0.65 * intensity;
+        });
+
+        fireSounds(time, intensity);
+
+        const camEl = document.getElementById("playerCam");
+        const reticle = document.getElementById("reticle");
+        let aimingAtBase = false;
+        let inSafeRange = false;
+
+        if (camEl) {
+          const camPos = new THREE.Vector3();
+          const camDir = new THREE.Vector3();
+          camEl.object3D.getWorldPosition(camPos);
+          camEl.object3D.getWorldDirection(camDir);
+          camDir.negate();
+
+          const inVR = this.el.sceneEl.is("vr-mode");
+          const aimFrom = camPos.clone();
+          const aimDir = camDir.clone();
+          const hand = document.getElementById("rightHand");
+          if (inVR && hand && hand.components.raycaster) {
+            const ray = hand.components.raycaster.raycaster.ray;
+            aimFrom.copy(ray.origin);
+            aimDir.copy(ray.direction);
+          }
+          const heldDesktop = document.getElementById("heldExtinguisher");
+          const heldVR = document.getElementById("vrExtinguisher");
+          if (heldDesktop && heldVR) {
+            heldDesktop.object3D.visible = !inVR && !!g.selectedExtinguisher;
+            heldVR.object3D.visible = inVR && !!g.selectedExtinguisher;
+          }
+
+          const fireBase = new THREE.Vector3(sc.pos.x, sc.pos.y + 0.35, sc.pos.z);
+          const toFire = fireBase.clone().sub(camPos);
+          const dist = toFire.length();
+          inSafeRange = dist >= 1.4 && dist <= 7.2;
+
+          if (g.started && !g.extinguished && !g.gameOver && dist < 1.35) {
+            g.playerHealth = Math.max(0, g.playerHealth - dt * 22);
+            window.updateHUD();
+            if (this.warnCooldown <= 0) {
+              this.warnCooldown = 1.6;
+              playTone(170, 0.22, "sawtooth", 0.1);
+              window.setAdvisor("TOO CLOSE! Step back to 2m–6m safe operating distance!", "warning");
+            }
+            if (g.playerHealth <= 0) {
+              window.onGameOver("You got too close to the active fire! Always fight fires from a safe 2m–6m distance with an exit behind you.");
+            }
+          }
+
+          const angle = aimDir.angleTo(fireBase.clone().sub(aimFrom).normalize());
+          if (angle < 0.28 && inSafeRange && !g.extinguished) aimingAtBase = true;
+          if (reticle) reticle.classList.toggle("aiming", aimingAtBase);
+
+          const nozzleEl = document.getElementById(inVR ? "vrNozzle" : "heldNozzle");
+          if (g.isSpraying && g.selectedExtinguisher && g.pinPulled && nozzleEl && !g.gameOver) {
+            const nozzlePos = new THREE.Vector3();
+            nozzleEl.object3D.getWorldPosition(nozzlePos);
+            const colorMap = { water: 0x93c5fd, foam: 0xfef3c7, co2: 0xf8fafc, abc: 0xc7d2fe, wet: 0xfde68a };
+            const sprayColor = colorMap[g.selectedExtinguisher] || 0xf8fafc;
+
+            for (let k = 0; k < 2; k++) {
+              const p = this.sprayParticles[this.sprayIndex];
+              this.sprayIndex = (this.sprayIndex + 1) % this.sprayParticles.length;
+              p.visible = true;
+              p.material.color.setHex(sprayColor);
+              p.material.opacity = 0.86;
+              p.position.copy(nozzlePos);
+              p.scale.set(1, 1, 1);
+
+              const spread = new THREE.Vector3(
+                (Math.random() - 0.5) * 0.14,
+                (Math.random() - 0.5) * 0.11 - 0.04,
+                (Math.random() - 0.5) * 0.14
+              );
+              p.userData.active = true;
+              p.userData.life = 0;
+              p.userData.vel.copy(aimDir).multiplyScalar(11.0).add(spread.multiplyScalar(5));
+            }
+
+            if (aimingAtBase && !g.extinguished) {
+              const isCorrect = sc.correct.includes(g.selectedExtinguisher);
+              if (isCorrect) {
+                if (this.lastSweepX !== null && Math.abs(aimDir.x - this.lastSweepX) > 0.005) {
+                  this.sweepBonus = Math.min(1.65, this.sweepBonus + dt * 2.6);
+                } else {
+                  this.sweepBonus = Math.max(1.0, this.sweepBonus - dt * 0.5);
+                }
+                this.lastSweepX = aimDir.x;
+
+                g.fireHealth = Math.max(0, g.fireHealth - dt * sc.power * this.sweepBonus);
+                g.score += Math.round(dt * 40);
+                window.updateHUD();
+
+                if (g.fireHealth <= 0) {
+                  g.extinguished = true;
+                  g.isSpraying = false;
+                  stopSprayAudio();
+                  playTone(587, 0.18, "triangle", 0.12);
+                  setTimeout(() => playTone(880, 0.35, "triangle", 0.12), 160);
+                  window.onMissionComplete();
+                }
+              } else {
+                g.fireHealth = Math.min(100, g.fireHealth + dt * 16);
+                g.playerHealth = Math.max(0, g.playerHealth - dt * 7);
+                window.updateHUD();
+                if (this.warnCooldown <= 0) {
+                  this.warnCooldown = 2.4;
+                  g.score = Math.max(0, g.score - 50);
+                  playTone(190, 0.25, "sawtooth", 0.11);
+                  window.setAdvisor(sc.wrongMessage, "warning");
+                }
+                if (g.playerHealth <= 0) {
+                  window.onGameOver(sc.wrongMessage);
+                }
+              }
+            } else if (!g.extinguished && this.warnCooldown <= 0) {
+              this.warnCooldown = 2.0;
+              if (!inSafeRange) {
+                window.setAdvisor("Stand between 1.5m and 6.5m away from the fire to suppress safely!", "warning");
+              } else {
+                window.setAdvisor("Aim the center reticle at the BASE of the flames and sweep sideways!", "normal");
+              }
+            }
+          }
+        }
+
+        if (g.isSpraying) {
+          g.tank = Math.max(0, g.tank - dt * 100 / sc.tank);
+          window.updateHUD();
+          if (g.tank <= 0) {
+            window.setSpraying(false);
+            window.setAdvisor("Tank empty! Pick an extinguisher again for a full one, then pull the pin.", "warning");
+          }
+        }
+
+        this.sprayParticles.forEach((p) => {
+          if (!p.userData.active) return;
+          p.userData.life += dt;
+          if (p.userData.life > 0.55) {
+            p.userData.active = false;
+            p.visible = false;
+            return;
+          }
+          p.position.addScaledVector(p.userData.vel, dt);
+          p.userData.vel.y -= 2.2 * dt;
+          const growth = 1 + p.userData.life * 3.8;
+          p.scale.set(growth, growth, growth);
+          p.material.opacity = (1 - p.userData.life / 0.55) * 0.78;
+        });
+      }
+    });
+
+    // Canvas panel used for menus inside the headset
+    function makeCanvasPanel(el, w, h) {
+      const c = document.createElement("canvas");
+      c.width = w * 500;
+      c.height = h * 500;
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      el.setObject3D("mesh", new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true })));
+      return { c, ctx: c.getContext("2d"), tex };
+    }
+
+    function wrapLines(ctx, text, x, y, width, lineHeight) {
+      let line = "";
+      text.split(/\s+/).forEach((word) => {
+        if (line && ctx.measureText(line + word).width > width) {
+          ctx.fillText(line, x, y);
+          line = "";
+          y += lineHeight;
+        }
+        line += word + " ";
+      });
+      ctx.fillText(line, x, y);
+    }
+
+    function setLaserTarget(el, on) {
+      el.classList.toggle("interactable", on);
+      document.querySelectorAll("[raycaster]").forEach((r) => {
+        if (r.components.raycaster) r.components.raycaster.refreshObjects();
+      });
+    }
+
+    AFRAME.registerComponent("vr-interface", {
+      init: function () {
+        const make = (w, h) => {
+          const el = document.createElement("a-entity");
+          this.el.appendChild(el);
+          const panel = makeCanvasPanel(el, w, h);
+          panel.el = el;
+          el.object3D.visible = false;
+          return panel;
+        };
+        this.menu = make(1.6, 0.9);
+        this.primary = make(0.7, 0.2);
+        this.next = make(0.7, 0.2);
+        this.message = make(1.4, 0.28);
+        this.primary.el.addEventListener("click", () => document.getElementById("modalPrimaryBtn").click());
+        this.next.el.addEventListener("click", () => document.getElementById("modalNextBtn").click());
+        this.state = "";
+        this.last = 0;
+      },
+
+      draw: function (panel, background, size, text) {
+        const { c, ctx, tex } = panel;
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.font = "bold " + size + "px Arial";
+        wrapLines(ctx, text, c.width / 2, size * 1.5, c.width - 50, size * 1.35);
+        tex.needsUpdate = true;
+      },
+
+      // Put a panel in front of wherever the player is looking
+      place: function (el, distance, height) {
+        const camera = document.getElementById("playerCam").object3D;
+        const position = new THREE.Vector3();
+        const forward = new THREE.Vector3();
+        camera.getWorldPosition(position);
+        camera.getWorldDirection(forward);
+        forward.negate();
+        forward.y = 0;
+        forward.normalize();
+        el.object3D.position.copy(position).addScaledVector(forward, distance);
+        el.object3D.position.y = position.y + height;
+        el.object3D.lookAt(position.x, position.y + height, position.z);
+      },
+
+      tick: function (time) {
+        if (time - this.last < 200) return;
+        this.last = time;
+        const inVR = this.el.sceneEl.is("vr-mode");
+        const overlay = document.getElementById("modalOverlay");
+        const showMenu = inVR && !overlay.classList.contains("hidden");
+        const nextButton = document.getElementById("modalNextBtn");
+        const showNext = showMenu && nextButton.style.display !== "none";
+        const title = document.querySelector("#modalCard h1").textContent;
+        const body = document.querySelector("#modalCard p").textContent.replace(/\s+/g, " ").trim();
+        const label = document.getElementById("modalPrimaryBtn").textContent;
+        const advice = document.getElementById("advisorBox").textContent.trim();
+        const state = [Math.round(window.VRFireGame.fireHealth), Math.round(window.VRFireGame.tank), showMenu, showNext, title, body, label, advice, inVR].join("|");
+        if (state === this.state) return;
+        const menuOpened = showMenu && !this.menu.el.object3D.visible;
+        this.state = state;
+
+        if (showMenu) {
+          this.draw(this.menu, "#111827", 34, title + "  -  " + body);
+          this.draw(this.primary, "#ea580c", 40, label);
+          this.draw(this.next, "#2563eb", 40, "Next Level");
+        }
+        if (menuOpened) {
+          this.place(this.menu.el, 1.8, 0.05);
+          this.place(this.primary.el, 1.75, -0.55);
+          this.place(this.next.el, 1.75, -0.8);
+        }
+        this.menu.el.object3D.visible = showMenu;
+        this.primary.el.object3D.visible = showMenu;
+        this.next.el.object3D.visible = showNext;
+        setLaserTarget(this.primary.el, showMenu);
+        setLaserTarget(this.next.el, showNext);
+
+        // Instructor's message stays at the top of the room view
+        this.message.el.object3D.visible = inVR && !showMenu;
+        if (inVR && !showMenu) {
+          const game = window.VRFireGame;
+          this.draw(this.message, "rgba(9,14,24,0.9)", 28, "Fire " + Math.round(game.fireHealth) +
+            "%  |  Tank " + Math.round(game.tank) + "%  -  " + advice);
+          this.place(this.message.el, 2.2, 0.55);
+        }
+      }
+    });
+
+    // Walk with the thumbstick, in the direction you are facing
+    AFRAME.registerComponent("thumbstick-move", {
+      init: function () {
+        this.x = 0;
+        this.y = 0;
+        this.el.addEventListener("thumbstickmoved", (e) => {
+          this.x = e.detail.x;
+          this.y = e.detail.y;
+        });
+      },
+      tick: function (time, delta) {
+        if (Math.abs(this.x) < 0.15 && Math.abs(this.y) < 0.15) return;
+        const forward = new THREE.Vector3();
+        document.getElementById("playerCam").object3D.getWorldDirection(forward);
+        forward.negate();
+        forward.y = 0;
+        forward.normalize();
+        const right = new THREE.Vector3(-forward.z, 0, forward.x);
+        const step = 1.6 * Math.min(delta, 50) / 1000;
+        document.getElementById("playerRig").object3D.position
+          .addScaledVector(forward, -this.y * step)
+          .addScaledVector(right, this.x * step);
+      }
+    });
+
+    AFRAME.registerComponent("level-prop", {
+      schema: { type: "string" },
+      init: function () {
+        const group = new THREE.Group();
+        const mat = (color, roughness, metalness) =>
+          new THREE.MeshStandardMaterial({ color, roughness, metalness: metalness || 0 });
+        const add = (geo, m, x, y, z) => {
+          const mesh = new THREE.Mesh(geo, m);
+          mesh.position.set(x, y, z);
+          group.add(mesh);
+          return mesh;
+        };
+        const box = (w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+        const cyl = (r, h, m, x, y, z) => add(new THREE.CylinderGeometry(r, r, h, 32), m, x, y, z);
+        const soft = (r, len, m, x, y, z) => add(new THREE.CapsuleGeometry(r, len, 8, 20), m, x, y, z);
+        const dark = mat("#17181b", 0.4, 0.5);
+
+        if (this.data === "classK") {
+          const steel = mat("#c3c8cf", 0.25, 0.85);
+          box(1.2, 0.86, 0.7, mat("#eceef0", 0.3, 0.3), 0, 0.43, 0);
+          box(1.24, 0.05, 0.74, dark, 0, 0.885, 0);
+          box(0.8, 0.45, 0.02, dark, 0, 0.38, 0.36);
+          box(0.6, 0.03, 0.04, steel, 0, 0.66, 0.39);
+          [-0.4, -0.15, 0.15, 0.4].forEach((x) => cyl(0.035, 0.05, steel, x, 0.77, 0.36).rotation.x = Math.PI / 2);
+          cyl(0.25, 0.08, dark, 0, 0.95, 0);
+          box(0.38, 0.035, 0.06, dark, 0.42, 0.97, 0);
+          cyl(0.22, 0.01, mat("#c98a12", 0.15, 0.3), 0, 0.992, 0);
+        } else if (this.data === "cartons") {
+          const wood = mat("#8a6236", 0.9);
+          box(1.5, 0.05, 0.9, wood, 0, 0.11, 0);
+          [-0.65, 0, 0.65].forEach((x) => box(0.14, 0.09, 0.9, wood, x, 0.045, 0));
+          const tape = mat("#d9c089", 0.4);
+          [[-0.46, 0.38, 0, 0.5], [0.08, 0.38, 0.02, 0.48], [0.56, 0.36, -0.02, 0.42],
+           [-0.25, 0.85, 0, 0.44], [0.3, 0.83, 0.03, 0.4]].forEach(([x, y, z, w], i) => {
+            const card = mat(i % 2 ? "#a87b42" : "#b98d52", 0.95);
+            box(w, w, w, card, x, y, z);
+            box(w * 0.16, 0.005, w + 0.005, tape, x, y + w / 2 + 0.003, z);
+            box(w * 0.16, w, 0.005, tape, x, y, z + w / 2 + 0.003);
+          });
+        } else {
+          const cloth = mat("#5a3a34", 1);
+          box(1.5, 0.22, 0.75, cloth, 0, 0.24, 0);
+          [-0.38, 0.38].forEach((x) => {
+            soft(0.12, 0.46, cloth, x, 0.45, 0.1).rotation.z = Math.PI / 2;
+            const back = soft(0.19, 0.36, cloth, x, 0.72, -0.28);
+            back.rotation.z = Math.PI / 2;
+            back.scale.set(1, 1, 0.7);
+          });
+          [-0.86, 0.86].forEach((x) => soft(0.14, 0.5, cloth, x, 0.45, 0).rotation.x = Math.PI / 2);
+          [-0.7, 0.7].forEach((x) => [-0.28, 0.28].forEach((z) => cyl(0.035, 0.13, dark, x, 0.065, z)));
+          soft(0.1, 0.16, mat("#c8a24a", 1), -0.55, 0.68, -0.05).rotation.z = 0.5;
+        }
+        this.el.setObject3D("mesh", group);
+      },
+      tick: function () {
+        this.el.object3D.visible = window.VRFireGame.scenarioKey === this.data;
+      }
+    });
+
+    AFRAME.registerComponent("room-bounds", {
+      tick: function () {
+        const pos = this.el.object3D.position;
+        pos.x = Math.max(-5.6, Math.min(5.6, pos.x));
+        pos.z = Math.max(-5.2, Math.min(5.2, pos.z));
+      }
+    });
+  </script>
+</head>
+<body>
+  <div id="reticle"></div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel mission-panel">
+        <div class="top-stats">
+          <span class="badge" id="hudBadge">Level 1 • Class A (Paper/Wood)</span>
+          <span class="score-pill" id="scorePill">Score: 0</span>
+        </div>
+        <div class="mission-title" id="hudTitle">Office Workstation Paper Fire</div>
+        <div class="mission-desc" id="hudDesc">
+          Waste paper ignited beside a wooden desk. Let Alex evacuate, pick the right extinguisher, pull the pin, and aim at the base.
+        </div>
+        <div class="meter-row">
+          <div class="bar-label">
+            <span>Fire Intensity</span>
+            <span id="firePct">100%</span>
+          </div>
+          <div class="bar-bg">
+            <div class="fire-bar-fill" id="fireBar"></div>
+          </div>
+        </div>
+        <div class="meter-row">
+          <div class="bar-label health">
+            <span>Safety Health</span>
+            <span id="healthPct">100%</span>
+          </div>
+          <div class="bar-bg">
+            <div class="health-bar-fill" id="healthBar"></div>
+          </div>
+        </div>
+        <div class="meter-row">
+          <div class="bar-label"><span>Extinguisher Tank</span><span id="tankPct">100%</span></div>
+          <div class="bar-bg"><div class="fire-bar-fill" id="tankBar"></div></div>
+        </div>
+        <div class="scenario-btns">
+          <button class="btn-mini active" data-sc="classA" onclick="selectScenario('classA')">1. Class A (Paper)</button>
+          <button class="btn-mini" data-sc="classB" onclick="selectScenario('classB')">2. Class B (Fuel)</button>
+          <button class="btn-mini" data-sc="classC" onclick="selectScenario('classC')">3. Class C (Electrical)</button>
+          <button class="btn-mini" data-sc="classK" onclick="selectScenario('classK')">4. Kitchen</button>
+          <button class="btn-mini" data-sc="cartons" onclick="selectScenario('cartons')">5. Cartons</button>
+          <button class="btn-mini" data-sc="sofa" onclick="selectScenario('sofa')">6. Sofa</button>
+        </div>
+      </div>
+
+      <div class="panel pass-panel">
+        <h3>P.A.S.S. Safety Checklist</h3>
+        <ul class="pass-list">
+          <li class="pass-step active" id="stepSelect"><span class="step-dot">1</span> Select Right Extinguisher</li>
+          <li class="pass-step" id="stepPull"><span class="step-dot">P</span> Pull the Safety Pin</li>
+          <li class="pass-step" id="stepAim"><span class="step-dot">A</span> Aim at Base of Fire</li>
+          <li class="pass-step" id="stepSweep"><span class="step-dot">S</span> Squeeze &amp; Sweep Sideways</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="panel advisor-box" id="advisorBox">
+        Officer Maya: "Welcome! Alex is evacuating safely. Click an extinguisher on the wall rack or press 1, 2, or 3."
+      </div>
+      <div class="controls-bar panel">
+        <button class="action-btn" id="btnWater" onclick="equipExtinguisher('water')">[1] Water (Class A)</button>
+        <button class="action-btn" id="btnFoam" onclick="equipExtinguisher('foam')">[2] Foam (Class A/B)</button>
+        <button class="action-btn" id="btnCo2" onclick="equipExtinguisher('co2')">[3] CO₂ (Class B/C)</button>
+        <button class="action-btn" id="btnAbc" onclick="equipExtinguisher('abc')">[4] ABC Powder</button>
+        <button class="action-btn" id="btnWet" onclick="equipExtinguisher('wet')">[5] Wet Chemical (K)</button>
+        <button class="action-btn" id="btnPin" onclick="pullSafetyPin()">[E] Pull Pin</button>
+        <button
+          class="action-btn spray-btn"
+          id="btnSpray"
+          onmousedown="setSpraying(true)"
+          onmouseup="setSpraying(false)"
+          onmouseleave="setSpraying(false)"
+          ontouchstart="setSpraying(true); event.preventDefault();"
+          ontouchend="setSpraying(false)"
+        >
+          HOLD SPACE / SPRAY
+        </button>
+        <button class="action-btn" id="btnMute" onclick="toggleMute()">Sound: ON</button>
+      </div>
+      <div class="key-hint">
+        Move: WASD / Arrows • Look: Drag Mouse • VR Headset: Click "VR" at bottom-right
+      </div>
+    </div>
+  </div>
+
+  <div id="modalOverlay">
+    <div class="modal-card" id="modalCard">
+      <h1>VR Fire Extinguisher <span>Game Model</span></h1>
+      <p>
+        Enter a realistic 3D &amp; WebXR indoor office and laboratory environment to solve real-world
+        fire emergencies. Let bystanders evacuate, choose the right extinguisher for the fire class,
+        and follow the <strong>P.A.S.S.</strong> method without standing too close to the flames.
+      </p>
+      <div class="modal-grid">
+        <div class="modal-tip">
+          <strong>Water (Blue Band)</strong>
+          Safe for Class A (wood, paper). Dangerous on liquids &amp; electricity!
+        </div>
+        <div class="modal-tip">
+          <strong>Foam (Cream Band)</strong>
+          Smothers Class A &amp; B liquid fires. Unsafe on live electrical panels.
+        </div>
+        <div class="modal-tip">
+          <strong>CO₂ (Black Horn)</strong>
+          Non-conductive gas ideal for Class C electrical &amp; Class B fires.
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-start" id="modalPrimaryBtn" onclick="startSimulation()">Start VR Game</button>
+        <button class="btn-secondary" id="modalNextBtn" onclick="nextMission()" style="display:none;">Next Level</button>
+      </div>
+    </div>
+  </div>
+
+  <a-scene
+    renderer="antialias: true; colorManagement: true;"
+    shadow="type: pcfsoft"
+    cursor="rayOrigin: mouse"
+    raycaster="objects: .interactable"
+    fire-game-manager
+    vr-interface
+  >
+    <a-light type="ambient" color="#94a3b8" intensity="0.78"></a-light>
+    <a-light type="directional" color="#fff7ed" intensity="0.72" position="2 6 4" cast-shadow="true"></a-light>
+    <a-light id="alarmLight" type="point" color="#ef4444" intensity="1.6" distance="15" position="0 3.3 -5.6"></a-light>
+
+    <a-sky color="#0b1120"></a-sky>
+
+    <a-plane
+      procedural-floor
+      position="0 0 0"
+      rotation="-90 0 0"
+      width="13"
+      height="12"
+      material="roughness: 0.55; metalness: 0.12"
+      shadow="receive: true"
+    ></a-plane>
+    <a-plane position="0 3.8 0" rotation="90 0 0" width="13" height="12" color="#1e293b"></a-plane>
+    <a-box position="-2.5 3.76 -1.5" width="2.2" height="0.06" depth="0.5" color="#f8fafc" emissive="#e2e8f0" emissive-intensity="0.9"></a-box>
+    <a-box position="2.5 3.76 -1.5" width="2.2" height="0.06" depth="0.5" color="#f8fafc" emissive="#e2e8f0" emissive-intensity="0.9"></a-box>
+
+    <a-box procedural-plaster position="0 1.9 -6" width="13" height="3.8" depth="0.2"></a-box>
+    <a-box procedural-plaster position="-6.5 1.9 0" width="0.2" height="3.8" depth="12"></a-box>
+    <a-box procedural-plaster position="6.5 1.9 0" width="0.2" height="3.8" depth="12"></a-box>
+    <a-box procedural-plaster position="0 1.9 6" width="13" height="3.8" depth="0.2"></a-box>
+
+    <a-plane hazard-stripe position="0 0.18 -5.89" width="12.8" height="0.18"></a-plane>
+    <a-plane hazard-stripe position="0 0.01 3.4" rotation="-90 0 0" width="12.6" height="0.2"></a-plane>
+
+    <a-plane safety-poster="kind: pass" position="-5.1 2.2 -5.88" width="1.7" height="1.15"></a-plane>
+    <a-plane safety-poster="kind: classes" position="5.1 2.2 -5.88" width="1.7" height="1.15"></a-plane>
+    <a-plane vr-hud-board position="0.9 2.55 -5.87" width="2.4" height="1.35"></a-plane>
+
+    <a-box position="0 1.25 5.88" width="1.9" height="2.5" depth="0.1" color="#475569"></a-box>
+    <a-box position="-0.45 1.25 5.86" width="0.82" height="2.35" depth="0.06" color="#1e293b"></a-box>
+    <a-box position="0.45 1.25 5.86" width="0.82" height="2.35" depth="0.06" color="#1e293b"></a-box>
+    <a-box position="0 2.75 5.84" width="0.9" height="0.32" depth="0.08" color="#16a34a" emissive="#22c55e" emissive-intensity="0.85"></a-box>
+    <a-text value="EXIT" position="0 2.75 5.79" rotation="0 180 0" align="center" color="#ffffff" width="3.5"></a-text>
+
+    <a-box position="-6.38 2.1 -1.5" width="0.06" height="1.6" depth="3.8" color="#0f172a" opacity="0.65"></a-box>
+    <a-box position="-6.35 1.3 -1.5" width="0.12" height="0.08" depth="3.9" color="#64748b"></a-box>
+    <a-cylinder position="0 3.45 -5.86" rotation="90 0 0" radius="0.12" height="0.08" color="#ef4444" emissive="#dc2626" emissive-intensity="0.95"></a-cylinder>
+
+    <a-entity position="-2.2 0 -5.65">
+      <a-box position="0 1.25 0" width="4.1" height="1.5" depth="0.08" color="#1e293b"></a-box>
+      <a-box position="0 2.16 0.02" width="2.6" height="0.34" depth="0.04" color="#dc2626"></a-box>
+      <a-text value="SELECT EXTINGUISHER (CLICK OR 1 - 5)" position="0 2.16 0.06" align="center" color="#ffffff" width="3.4"></a-text>
+
+      <a-entity position="-1.7 0.65 0.22">
+        <a-box class="interactable" material="opacity: 0; transparent: true" width="0.45" height="1.15" depth="0.45" position="0 0.55 0" onclick="equipExtinguisher('wet')"></a-box>
+        <a-entity detailed-extinguisher="kind: wet; scaleModel: 1.05"></a-entity>
+        <a-text value="WET CHEM\n[Class K]" position="0 1.12 0" align="center" color="#ffffff" width="2.2"></a-text>
+      </a-entity>
+
+      <a-entity position="1.7 0.65 0.22">
+        <a-box class="interactable" material="opacity: 0; transparent: true" width="0.45" height="1.15" depth="0.45" position="0 0.55 0" onclick="equipExtinguisher('abc')"></a-box>
+        <a-entity detailed-extinguisher="kind: abc; scaleModel: 1.05"></a-entity>
+        <a-text value="ABC\n[A/B/C]" position="0 1.12 0" align="center" color="#ffffff" width="2.2"></a-text>
+      </a-entity>
+
+      <a-entity position="-0.85 0.65 0.22">
+        <a-box class="interactable" material="opacity: 0; transparent: true" width="0.45" height="1.15" depth="0.45" position="0 0.55 0" onclick="equipExtinguisher('water')"></a-box>
+        <a-entity detailed-extinguisher="kind: water; scaleModel: 1.05"></a-entity>
+        <a-text value="WATER\n[Class A]" position="0 1.12 0" align="center" color="#93c5fd" width="2.2"></a-text>
+      </a-entity>
+
+      <a-entity position="0 0.65 0.22">
+        <a-box class="interactable" material="opacity: 0; transparent: true" width="0.45" height="1.15" depth="0.45" position="0 0.55 0" onclick="equipExtinguisher('foam')"></a-box>
+        <a-entity detailed-extinguisher="kind: foam; scaleModel: 1.05"></a-entity>
+        <a-text value="FOAM\n[Class A/B]" position="0 1.12 0" align="center" color="#fde68a" width="2.2"></a-text>
+      </a-entity>
+
+      <a-entity position="0.85 0.65 0.22">
+        <a-box class="interactable" material="opacity: 0; transparent: true" width="0.45" height="1.15" depth="0.45" position="0 0.55 0" onclick="equipExtinguisher('co2')"></a-box>
+        <a-entity detailed-extinguisher="kind: co2; scaleModel: 1.05"></a-entity>
+        <a-text value="CO2\n[Class B/C]" position="0 1.12 0" align="center" color="#e2e8f0" width="2.2"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <a-entity position="-4.5 0 -3.2">
+      <a-box procedural-wood position="0 0.75 0" width="1.8" height="0.07" depth="0.9" shadow="cast: true"></a-box>
+      <a-box position="-0.8 0.37 -0.35" width="0.08" height="0.74" depth="0.08" color="#1e293b"></a-box>
+      <a-box position="0.8 0.37 -0.35" width="0.08" height="0.74" depth="0.08" color="#1e293b"></a-box>
+      <a-box position="-0.8 0.37 0.35" width="0.08" height="0.74" depth="0.08" color="#1e293b"></a-box>
+      <a-box position="0.8 0.37 0.35" width="0.08" height="0.74" depth="0.08" color="#1e293b"></a-box>
+      <a-box position="0 1.05 -0.2" width="0.72" height="0.42" depth="0.04" color="#0f172a"></a-box>
+      <a-plane position="0 1.05 -0.175" width="0.66" height="0.36" color="#1d4ed8" emissive="#1e40af" emissive-intensity="0.45"></a-plane>
+      <a-box position="0 0.8 0.15" width="0.45" height="0.02" depth="0.16" color="#334155"></a-box>
+      <a-cylinder position="0 0.45 0.75" radius="0.24" height="0.07" color="#1e293b"></a-cylinder>
+      <a-cylinder position="0 0.22 0.75" radius="0.04" height="0.44" color="#64748b"></a-cylinder>
+      <a-box position="0 0.75 0.96" width="0.42" height="0.52" depth="0.06" color="#1e293b"></a-box>
+      <a-cylinder position="0.3 0.25 0.8" radius="0.22" height="0.5" color="#64748b"></a-cylinder>
+      <a-text value="CLASS A ZONE\nPaper &amp; Wood" position="0.3 1.4 0.8" align="center" color="#93c5fd" width="2.4"></a-text>
+    </a-entity>
+
+    <a-entity position="0.4 0 -4.5">
+      <a-box position="0 0.82 -0.6" width="2.2" height="0.08" depth="0.9" color="#475569" shadow="cast: true"></a-box>
+      <a-box position="-1.0 0.41 -0.95" width="0.08" height="0.82" depth="0.08" color="#1e293b"></a-box>
+      <a-box position="1.0 0.41 -0.95" width="0.08" height="0.82" depth="0.08" color="#1e293b"></a-box>
+      <a-box position="-1.0 0.41 -0.25" width="0.08" height="0.82" depth="0.08" color="#1e293b"></a-box>
+      <a-box position="1.0 0.41 -0.25" width="0.08" height="0.82" depth="0.08" color="#1e293b"></a-box>
+      <a-cylinder position="-0.55 1.08 -0.55" radius="0.14" height="0.42" color="#b91c1c"></a-cylinder>
+      <a-cylinder position="0.5 0.22 0.2" rotation="0 0 85" radius="0.16" height="0.48" color="#dc2626"></a-cylinder>
+      <a-cylinder position="0 0.02 0.35" radius="0.7" height="0.02" color="#7c2d12" opacity="0.88"></a-cylinder>
+      <a-text value="CLASS B ZONE\nFlammable Liquid" position="0 1.45 0.1" align="center" color="#fde68a" width="2.4"></a-text>
+    </a-entity>
+
+    <a-entity position="4.5 0 -3.5">
+      <a-box position="0 1.2 -0.3" width="1.1" height="2.4" depth="0.7" color="#1e293b" shadow="cast: true"></a-box>
+      <a-box position="-0.2 1.2 0.08" width="0.9" height="1.2" depth="0.16" color="#475569"></a-box>
+      <a-box position="-0.2 1.4 0.18" width="0.42" height="0.22" depth="0.03" color="#facc15"></a-box>
+      <a-text value="HIGH VOLTAGE" position="-0.2 1.4 0.21" align="center" color="#0f172a" width="1.6"></a-text>
+      <a-text value="CLASS C ZONE\nElectrical Panel" position="-0.2 2.2 0.15" align="center" color="#fca5a5" width="2.4"></a-text>
+    </a-entity>
+
+    <a-entity position="5.4 0 1.8">
+      <a-cylinder radius="0.22" height="0.4" position="0 0.2 0" color="#9a3412"></a-cylinder>
+      <a-sphere radius="0.32" position="0 0.65 0" color="#15803d"></a-sphere>
+    </a-entity>
+    <a-box position="-5.6 0.65 1.5" width="0.6" height="1.3" depth="0.9" color="#475569"></a-box>
+
+    <!-- Objects for levels 4 to 6 -->
+    <a-entity level-prop="classK" position="1.3 0 -1.2" visible="false"></a-entity>
+    <a-entity level-prop="cartons" position="1.3 0 -1.2" visible="false"></a-entity>
+    <a-entity level-prop="sofa" position="1.3 0 -1.2" visible="false"></a-entity>
+
+    <!-- Class A: waste bin, loose paper and files -->
+    <a-cylinder position="-4.2 0.2 -2.4" rotation="0 0 0" radius="0.24" height="0.4" color="#4b5563"></a-cylinder>
+    <a-box position="-4.0 0.010 -2.2" rotation="0 20 0" width="0.21" height="0.004" depth="0.3" color="#f4f1e8"></a-box>
+    <a-box position="-4.45 0.014 -2.1" rotation="0 -35 0" width="0.21" height="0.004" depth="0.3" color="#f4f1e8"></a-box>
+    <a-box position="-3.85 0.018 -2.55" rotation="0 60 0" width="0.21" height="0.004" depth="0.3" color="#f4f1e8"></a-box>
+    <a-box position="-4.6 0.022 -2.5" rotation="0 10 0" width="0.21" height="0.004" depth="0.3" color="#f4f1e8"></a-box>
+    <a-box position="-4.1 0.026 -1.95" rotation="0 -15 0" width="0.21" height="0.004" depth="0.3" color="#f4f1e8"></a-box>
+    <a-box position="-5.15 0.820 -3.2" rotation="0 0 0" width="0.34" height="0.05" depth="0.26" color="#1d4ed8"></a-box>
+    <a-box position="-5.15 0.875 -3.2" rotation="0 0 0" width="0.34" height="0.05" depth="0.26" color="#b91c1c"></a-box>
+    <a-box position="-5.15 0.930 -3.2" rotation="0 0 0" width="0.34" height="0.05" depth="0.26" color="#15803d"></a-box>
+    <!-- Class B: solvent drum with steel ribs -->
+    <a-cylinder position="1.45 0.55 -4.3" rotation="0 0 0" radius="0.34" height="1.1" color="#1d4ed8"></a-cylinder>
+    <a-cylinder position="1.45 0.05 -4.3" rotation="0 0 0" radius="0.355" height="0.04" color="#94a3b8"></a-cylinder>
+    <a-cylinder position="1.45 0.37 -4.3" rotation="0 0 0" radius="0.355" height="0.04" color="#94a3b8"></a-cylinder>
+    <a-cylinder position="1.45 0.73 -4.3" rotation="0 0 0" radius="0.355" height="0.04" color="#94a3b8"></a-cylinder>
+    <a-cylinder position="1.45 1.08 -4.3" rotation="0 0 0" radius="0.355" height="0.04" color="#94a3b8"></a-cylinder>
+    <a-box position="1.45 0.55 -3.945" rotation="0 0 45" width="0.24" height="0.24" depth="0.02" color="#facc15"></a-box>
+    <!-- Class C: breakers and cables -->
+    <a-box position="4.04 1.05 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.17 1.05 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.30 1.05 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.43 1.05 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.56 1.05 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.04 0.81 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.17 0.81 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.30 0.81 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.43 0.81 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-box position="4.56 0.81 -3.31" rotation="0 0 0" width="0.09" height="0.17" depth="0.05" color="#111827"></a-box>
+    <a-cylinder position="4.1 3.05 -3.6" rotation="0 0 0" radius="0.02" height="1.4" color="#dc2626"></a-cylinder>
+    <a-cylinder position="4.35 3.05 -3.6" rotation="0 0 0" radius="0.02" height="1.4" color="#111111"></a-cylinder>
+    <a-cylinder position="4.55 3.05 -3.6" rotation="0 0 0" radius="0.02" height="1.4" color="#facc15"></a-cylinder>
+    <!-- Window showing the outside -->
+    <a-box position="6.38 2.2 -0.6" rotation="0 0 0" width="0.04" height="1.5" depth="2.4" color="#5b4636"></a-box>
+    <a-box position="6.35 2.2 -0.6" rotation="0 0 0" width="0.03" height="1.34" depth="2.24" color="#a9d6f5"></a-box>
+    <a-box position="6.32 2.2 -0.6" rotation="0 0 0" width="0.03" height="1.34" depth="0.06" color="#5b4636"></a-box>
+
+    <a-entity
+      human-character="role: evacuee; shirtColor: #a855f7; pantsColor: #1f2937; skinColor: #b98260; from: 2.6 0 -1.8; to: 1.1 0 5.2"
+      position="2.6 0 -1.8"
+    >
+      <a-text value="Ravi (Worker)" position="0 1.98 0" align="center" color="#d8b4fe" width="2.2"></a-text>
+    </a-entity>
+
+    <a-entity
+      human-character="role: instructor; shirtColor: #f97316; pantsColor: #1e293b; skinColor: #e0ac69; helmet: true"
+      position="-0.85 0 -4.85"
+      rotation="0 20 0"
+    >
+      <a-text value="Officer Maya\n(Safety Instructor)" position="0 2.02 0" align="center" color="#fed7aa" width="2.3"></a-text>
+    </a-entity>
+
+    <a-entity
+      id="npcEvacuee"
+      human-character="role: evacuee; shirtColor: #3b82f6; pantsColor: #334155; skinColor: #d4a373; helmet: false"
+      position="-2.4 0 -1.6"
+    >
+      <a-text value="Alex (Evacuating)" position="0 1.98 0" align="center" color="#93c5fd" width="2.2"></a-text>
+    </a-entity>
+
+    <a-entity
+      human-character="role: observer; shirtColor: #10b981; pantsColor: #1e293b; skinColor: #c68b59; helmet: false"
+      position="2.1 0 4.0"
+      rotation="0 195 0"
+    >
+      <a-text value="Priya (Safe Zone)" position="0 1.98 0" align="center" color="#6ee7b7" width="2.2"></a-text>
+    </a-entity>
+
+    <a-entity id="playerRig" position="0 0 2.6" wasd-controls="acceleration: 22" room-bounds>
+      <a-camera id="playerCam" position="0 1.6 0" look-controls="pointerLockEnabled: false">
+        <a-entity id="heldExtinguisher" visible="false" position="0.34 -0.52 -0.58" rotation="0 -14 0">
+          <a-entity id="heldMeshWrapper" detailed-extinguisher="kind: water; scaleModel: 0.62"></a-entity>
+          <a-sphere id="heldNozzle" radius="0.015" visible="false" position="-0.08 0.25 -0.18"></a-sphere>
+        </a-entity>
+      </a-camera>
+
+      <a-entity id="rightHand" laser-controls="hand: right" raycaster="objects: .interactable" thumbstick-move>
+        <a-entity id="vrExtinguisher" visible="false" position="0 -0.3 -0.05">
+          <a-entity id="vrMeshWrapper" detailed-extinguisher="kind: water; scaleModel: 0.45"></a-entity>
+          <a-sphere id="vrNozzle" radius="0.015" visible="false" position="-0.05 0.17 -0.12"></a-sphere>
+        </a-entity>
+      </a-entity>
+      <a-entity id="leftHand" laser-controls="hand: left" raycaster="objects: .interactable" thumbstick-move></a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    function setAdvisor(msg, mode) {
+      const box = document.getElementById("advisorBox");
+      box.textContent = msg;
+      box.classList.remove("warning", "success");
+      if (mode === "warning") box.classList.add("warning");
+      if (mode === "success") box.classList.add("success");
+    }
+
+    function updateHUD() {
+      const g = window.VRFireGame;
+      const sc = g.scenarios[g.scenarioKey];
+      document.getElementById("hudBadge").textContent = sc.badge;
+      document.getElementById("hudTitle").textContent = sc.title;
+      document.getElementById("hudDesc").textContent = sc.desc;
+      document.getElementById("scorePill").textContent = "Score: " + g.score;
+
+      const pct = Math.round(g.fireHealth);
+      document.getElementById("firePct").textContent = pct + "%";
+      document.getElementById("fireBar").style.width = pct + "%";
+
+      document.getElementById("tankPct").textContent = Math.round(g.tank) + "%";
+      document.getElementById("tankBar").style.width = g.tank + "%";
+
+      const hp = Math.round(g.playerHealth);
+      document.getElementById("healthPct").textContent = hp + "%";
+      document.getElementById("healthBar").style.width = hp + "%";
+
+      const sSelect = document.getElementById("stepSelect");
+      const sPull = document.getElementById("stepPull");
+      const sAim = document.getElementById("stepAim");
+      const sSweep = document.getElementById("stepSweep");
+
+      [sSelect, sPull, sAim, sSweep].forEach((el) => el.classList.remove("done", "active"));
+
+      if (!g.selectedExtinguisher) {
+        sSelect.classList.add("active");
+      } else if (!g.pinPulled) {
+        sSelect.classList.add("done");
+        sPull.classList.add("active");
+      } else if (!g.extinguished) {
+        sSelect.classList.add("done");
+        sPull.classList.add("done");
+        sAim.classList.add("active");
+        if (g.isSpraying) sSweep.classList.add("active");
+      } else {
+        [sSelect, sPull, sAim, sSweep].forEach((el) => el.classList.add("done"));
+      }
+    }
+
+    function equipExtinguisher(type) {
+      if (document.activeElement) document.activeElement.blur();
+      const g = window.VRFireGame;
+      if (g.gameOver) return;
+      g.selectedExtinguisher = type;
+      g.pinPulled = false;
+      g.tank = 100;
+      g.isSpraying = false;
+      stopSprayAudio();
+
+      const held = document.getElementById("heldExtinguisher");
+      const wrapper = document.getElementById("heldMeshWrapper");
+      held.setAttribute("visible", "true");
+      const old = wrapper.components["detailed-extinguisher"];
+      if (old && old.pinGroup) old.pinGroup.visible = true;
+      wrapper.setAttribute("detailed-extinguisher", "kind", type);
+      const vrWrapper = document.getElementById("vrMeshWrapper");
+      vrWrapper.setAttribute("detailed-extinguisher", "kind", type);
+      const vrUnit = vrWrapper.components["detailed-extinguisher"];
+      if (vrUnit && vrUnit.pinGroup) vrUnit.pinGroup.visible = true;
+
+      document.getElementById("btnWater").classList.toggle("selected", type === "water");
+      document.getElementById("btnFoam").classList.toggle("selected", type === "foam");
+      document.getElementById("btnCo2").classList.toggle("selected", type === "co2");
+      document.getElementById("btnAbc").classList.toggle("selected", type === "abc");
+      document.getElementById("btnWet").classList.toggle("selected", type === "wet");
+      document.getElementById("btnPin").classList.remove("selected");
+
+      playTone(440, 0.12, "sine", 0.09);
+
+      const sc = g.scenarios[g.scenarioKey];
+      if (!sc.correct.includes(type)) {
+        setAdvisor("Warning: Check if " + type.toUpperCase() + " is safe for " + sc.badge + "!", "warning");
+      } else {
+        g.score += 100;
+        setAdvisor("Great choice (" + type.toUpperCase() + ")! Now press [E] or click 'Pull Pin'.", "normal");
+      }
+      updateHUD();
+    }
+
+    function pullSafetyPin() {
+      if (document.activeElement) document.activeElement.blur();
+      const g = window.VRFireGame;
+      if (!g.selectedExtinguisher) {
+        playTone(220, 0.16, "sawtooth", 0.07);
+        setAdvisor("First pick an extinguisher (click one on the rack or press 1, 2, or 3).", "warning");
+        return;
+      }
+      if (g.pinPulled) return;
+      g.pinPulled = true;
+      g.score += 50;
+
+      const wrapper = document.getElementById("heldMeshWrapper");
+      const comp = wrapper.components["detailed-extinguisher"];
+      if (comp && comp.pinGroup) comp.pinGroup.visible = false;
+      const vrComp = document.getElementById("vrMeshWrapper").components["detailed-extinguisher"];
+      if (vrComp && vrComp.pinGroup) vrComp.pinGroup.visible = false;
+
+      document.getElementById("btnPin").classList.add("selected");
+      playTone(660, 0.14, "triangle", 0.1);
+      setAdvisor("Pin pulled! Aim at the BASE of the flames and hold SPACE or Spray.", "normal");
+      updateHUD();
+    }
+
+    function setSpraying(active) {
+      const g = window.VRFireGame;
+      const btn = document.getElementById("btnSpray");
+      const wrapper = document.getElementById("heldMeshWrapper");
+      const comp = wrapper ? wrapper.components["detailed-extinguisher"] : null;
+
+      if (!active) {
+        g.isSpraying = false;
+        btn.classList.remove("spraying");
+        if (comp && comp.lever) comp.lever.rotation.z = 0.18;
+        stopSprayAudio();
+        updateHUD();
+        return;
+      }
+      if (!g.selectedExtinguisher) {
+        setAdvisor("Select an extinguisher first (1 = Water, 2 = Foam, 3 = CO₂)!", "warning");
+        return;
+      }
+      if (!g.pinPulled) {
+        playTone(210, 0.18, "sawtooth", 0.08);
+        setAdvisor("Safety pin is still locked! Press [E] or click 'Pull Pin' first.", "warning");
+        return;
+      }
+      if (g.extinguished || g.gameOver || g.tank <= 0) return;
+      g.isSpraying = true;
+      btn.classList.add("spraying");
+      if (comp && comp.lever) comp.lever.rotation.z = 0.02;
+      startSprayAudio();
+      updateHUD();
+    }
+
+    function selectScenario(key) {
+      if (document.activeElement) document.activeElement.blur();
+      const g = window.VRFireGame;
+      g.scenarioKey = key;
+      g.fireHealth = 100;
+      g.tank = 100;
+      g.playerHealth = 100;
+      g.extinguished = false;
+      g.gameOver = false;
+      g.isSpraying = false;
+      g.selectedExtinguisher = null;
+      g.pinPulled = false;
+      document.getElementById("heldExtinguisher").setAttribute("visible", "false");
+      ["btnWater", "btnFoam", "btnCo2", "btnAbc", "btnWet", "btnPin"].forEach((id) =>
+        document.getElementById(id).classList.remove("selected"));
+      g.started = true;
+      g.startTime = Date.now();
+      stopSprayAudio();
+
+      document.querySelectorAll(".btn-mini").forEach((b) => {
+        b.classList.toggle("active", b.dataset.sc === key);
+      });
+
+      document.querySelectorAll("[human-character]").forEach((el) => {
+        const person = el.components["human-character"];
+        if (person && person.data.role === "evacuee") person.resetEvacuee();
+      });
+
+      document.getElementById("modalOverlay").classList.add("hidden");
+      setAdvisor("Emergency active! Let Alex evacuate, pick the right extinguisher, and execute P.A.S.S.", "normal");
+      updateHUD();
+    }
+
+    function onMissionComplete() {
+      const g = window.VRFireGame;
+      const sc = g.scenarios[g.scenarioKey];
+      const elapsed = ((Date.now() - g.startTime) / 1000).toFixed(1);
+      const timeBonus = Math.max(50, Math.round(300 - parseFloat(elapsed) * 6));
+      g.score += timeBonus;
+      setAdvisor("Fire Extinguished in " + elapsed + "s! " + sc.awarenessTip, "success");
+      updateHUD();
+
+      const modal = document.getElementById("modalOverlay");
+      const card = document.getElementById("modalCard");
+      card.querySelector("h1").innerHTML = "Fire Extinguished! <span>+" + timeBonus + " Bonus</span>";
+      card.querySelector("p").innerHTML =
+        "<strong>Response Time:</strong> " + elapsed + " seconds | <strong>Total Score:</strong> " + g.score + "<br><br>" +
+        "<strong>Real-World Safety Takeaway:</strong> " + sc.awarenessTip;
+      document.getElementById("modalPrimaryBtn").textContent = "Replay Level";
+      document.getElementById("modalPrimaryBtn").onclick = function () { selectScenario(g.scenarioKey); };
+      document.getElementById("modalNextBtn").style.display = "inline-block";
+      modal.classList.remove("hidden");
+    }
+
+    function onGameOver(reason) {
+      const g = window.VRFireGame;
+      g.gameOver = true;
+      g.isSpraying = false;
+      stopSprayAudio();
+      const modal = document.getElementById("modalOverlay");
+      const card = document.getElementById("modalCard");
+      card.querySelector("h1").innerHTML = "Safety Hazard! <span>Try Again</span>";
+      card.querySelector("p").innerHTML =
+        "<strong>What went wrong:</strong> " + reason + "<br><br>" +
+        "Remember: Keep a safe 2m–6m distance and match the extinguisher to the fire class.";
+      document.getElementById("modalPrimaryBtn").textContent = "Retry Scenario";
+      document.getElementById("modalPrimaryBtn").onclick = function () { selectScenario(g.scenarioKey); };
+      document.getElementById("modalNextBtn").style.display = "none";
+      modal.classList.remove("hidden");
+    }
+
+    function nextMission() {
+      const order = ["classA", "classB", "classC", "classK", "cartons", "sofa"];
+      const idx = (order.indexOf(window.VRFireGame.scenarioKey) + 1) % order.length;
+      selectScenario(order[idx]);
+    }
+
+    function startSimulation() {
+      ensureAudio();
+      window.VRFireGame.started = true;
+      window.VRFireGame.startTime = Date.now();
+      document.getElementById("modalOverlay").classList.add("hidden");
+    }
+
+    function toggleMute() {
+      const g = window.VRFireGame;
+      g.soundMuted = !g.soundMuted;
+      if (g.soundMuted) stopSprayAudio();
+      document.getElementById("btnMute").textContent = g.soundMuted ? "Sound: OFF" : "Sound: ON";
+    }
+
+    window.addEventListener("keydown", function (e) {
+      if (e.repeat) return;
+      if (e.key === "1") equipExtinguisher("water");
+      if (e.key === "2") equipExtinguisher("foam");
+      if (e.key === "3") equipExtinguisher("co2");
+      if (e.key === "4") equipExtinguisher("abc");
+      if (e.key === "5") equipExtinguisher("wet");
+      if (e.key === "e" || e.key === "E") pullSafetyPin();
+      if (e.code === "Space") {
+        e.preventDefault();
+        setSpraying(true);
+      }
+    });
+
+    window.addEventListener("keyup", function (e) {
+      if (e.code === "Space") setSpraying(false);
+    });
+
+    window.addEventListener("DOMContentLoaded", function () {
+      const rHand = document.getElementById("rightHand");
+      const lHand = document.getElementById("leftHand");
+      [rHand, lHand].forEach((hand) => {
+        if (!hand) return;
+        hand.addEventListener("triggerdown", () => setSpraying(true));
+        hand.addEventListener("triggerup", () => setSpraying(false));
+        hand.addEventListener("gripdown", () => pullSafetyPin());
+      });
+      updateHUD();
+    });
+  </script>
+</body>
+</html>
